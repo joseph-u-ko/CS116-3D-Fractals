@@ -1,0 +1,9 @@
+[package]
+name = "cs116a_fractals"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+glam = "0.29"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+rayon = "1.10"
