@@ -41,12 +41,33 @@ A ray is `p(t) = origin + t * direction`. The shape's distance estimate `d(p)` c
 
 Normals are central finite differences of the field; lighting uses diffuse and Blinn-Phong specular terms. Soft shadows march a secondary ray and accumulate a penumbra estimate. AO samples the field along the normal. Stratified jittered pixel samples provide anti-aliasing. Rayon parallelizes independent image rows. The `image` crate writes PNG files. All distance evaluation, marching, shading, and sampling logic is in project code.
 
-## Code map and lectures
+## Course lecture connections and source-code map
 
-- `src/fractal.rs`: three fractal distance estimators, sphere tracing, finite-difference normals, soft shadows, AO, and `Shape` integration.
-- `src/main.rs`: sampling/distributed ray tracing, lighting, camera views, command-line interface, timing, PNG comparisons.
-- `src/camera.rs`, `src/ray.rs`, `src/film.rs`, `src/shape.rs`: course ray-tracer infrastructure.
-- Second-half topics: **sampling/distributed ray tracing**, **procedural texture-like distance fields**, and implicit surface tracing. An environment map/metallic reflection extension is not implemented.
+This project extends the **second half of CS 116A**. The distinctions below matter: some lectures supply concepts and existing infrastructure, while the primary *new* project contribution is implicit-fractal distance estimation and ray marching. The supplied lecture files do **not** include a separate Sampling/Distributed Ray Tracing lecture, so the sampling connection is based on the final-project handout and the implementation, not a claim about an uploaded slide deck.
+
+| Lecture / course topic | Connection to this project | Where to find it |
+| --- | --- | --- |
+| **Lecture 10: Refraction** | Extends the Whitted ray-tracing idea of casting rays at intersections; **replaces analytic ray/shape intersection with repeated distance-estimator steps**. The current fractals are opaque; **Snell refraction and Fresnel glass are not implemented**. | `src/ray.rs`, `src/shape.rs`, `src/fractal.rs` (`Fractal::hit`), `src/main.rs` (`shade`) |
+| **Lecture 11: Meshes** | Contrasts triangle-based geometry with **implicit surfaces containing zero triangles**. Original mesh support remains in the codebase for comparison and reuse. | `src/polymesh.rs`, `src/obj.rs` (existing mesh support); `src/fractal.rs` (implicit alternative) |
+| **Lecture 12: Rendering Meshes** | Reuses the `Shape::hit`/`HitRecord` interface and per-hit shading idea, but computes fractal normals using **finite differences of a distance field**, not interpolated triangle normals. | `src/shape.rs`, `src/hit.rs`, `src/material.rs`, `src/fractal.rs` (normal estimation), `src/main.rs` (`shade`) |
+| **Lecture 13: Texture Mapping I** | Connects to the distinction between image textures and procedural functions; fractal distance fields are procedural *geometry*, not UV image textures. The original image-texture material support remains available. | `src/material.rs`, `src/sphere.rs`; fractal distance functions in `src/fractal.rs` |
+| **Lecture 14: Texture Mapping II** | Connects to procedural 3D functions and geometric detail. Mandelbulb/Julia iterations and Menger folding generate geometry mathematically; no displacement map or orbit-trap color texture is claimed. | `src/fractal.rs` (`mandelbulb`, `menger`, `julia`) |
+| **Lecture 15: Accelerating Ray Tracing I** | Shares the motivation of avoiding unnecessary intersection work. Fractal marching bounds travel by a distance estimate; the existing `PolyMesh` has a bounding-box rejection test. **No new BVH is implemented for the fractals.** | `src/fractal.rs` (march loop), `src/polymesh.rs` (`ray_may_hit`) |
+| **Lecture 16: Accelerating Ray Tracing II** | Uses the lecture's **Rayon parallel-row** strategy so independent pixel samples run across CPU threads. This does not imply a SAH BVH. | `src/main.rs` (`render`, `rayon::prelude::*`) |
+| **Sampling / Distributed Ray Tracing** (handout topic) | Stratified jittered **samples per pixel** for anti-aliasing; soft shadows via secondary distance-field ray marching; ambient occlusion from nearby distance-field probes. | `src/main.rs` (`render`, `shade`), `src/fractal.rs` (soft shadow and AO methods) |
+
+### Technique implementation index
+
+- **`src/fractal.rs` — primary new algorithm:** `mandelbulb`, `menger`, and `julia` distance estimators; `Fractal::hit` sphere tracing; numerical normals; soft-shadow and ambient-occlusion helpers; unit tests.
+- **`src/main.rs` — rendering and experiments:** `parse`/`run` for CLI and output modes; `camera` for views/zoom; `render` for Rayon and multi-sample anti-aliasing; `shade` for lighting; `save` for PNGs and elapsed-time output.
+- **`src/camera.rs` and `src/ray.rs`:** original camera rays and ray representation.
+- **`src/shape.rs` and `src/hit.rs`:** shared shape interface and intersection records, allowing the implicit fractal to fit into the course architecture.
+- **`src/film.rs`:** pixel buffer and PNG export.
+- **`src/material.rs` and `src/scene.rs`:** existing materials, lights, and scene infrastructure; the new demo has its own fractal shading path in `main.rs`.
+- **`src/sphere.rs`, `src/plane.rs`, `src/polymesh.rs`, `src/obj.rs`:** retained analytic and mesh-based shapes / OBJ loading from the existing ray tracer.
+- **`src/render.rs`:** retained historical example, **not compiled** by the current `main.rs` because it targets an earlier sphere API.
+
+**Not implemented:** a BVH/SAH accelerator for implicit fractals, actual glass/refraction, HDR environment-map lighting, and procedural orbit-trap coloring. Do not claim these as finished features in the poster or presentation.
 
 ## Measurements and required images
 
@@ -59,12 +80,27 @@ Normals are central finite differences of the field; lighting uses diffuse and B
 3. Norton, *Generation and Display of Geometric Fractals in 3-D*, SIGGRAPH, 1982. Background for three-dimensional fractal geometry.
 4. Mandelbrot, *The Fractal Geometry of Nature*, W. H. Freeman, 1982. Mathematical context for fractal self-similarity.
 
-## Submission tasks still requiring student work
+## Submission checklist and remaining tasks
 
-- Generate and inspect **full-resolution** images and explain the chosen artifact/fix.
-- Create a poster **using the instructor-provided template**, including images, math, measurements and citations.
-- Record and upload the narrated **five-minute 1080p MP4** and add its URL here.
-- Prepare the **three-minute in-class presentation**, explain the code, and add a real Git commit history.
-- Add any required asset credits and check citations. No external images, meshes, or HDR maps are required by this version.
+Status below distinguishes **files produced in this conversation** from **files actually bundled in this source ZIP**. The handout requires the repository itself to contain the deliverables; a file existing locally or in ChatGPT is not the same as committing it to GitHub.
 
-The handout requires the student to understand and explain all submitted code; review the implementation and make it your own before submission.
+- [x] **Rust demo source + README:** this source package contains `Cargo.toml`, the original ray-tracer modules, `src/fractal.rs`, `src/main.rs`, and build/run instructions.
+- [ ] **Verify clean-clone build and tests:** on the submission computer, run `cargo build --release` and `cargo test`; fix any issues and commit `Cargo.lock`. A successful clean build has not been verified in this README.
+- [x] **Identify second-half lectures and implementation files:** see **Course lecture connections and source-code map** above.
+- [x] **Produce fractal renders and comparison images:** Mandelbulb, Menger, Julia, zoom sequence, anti-aliasing/shadow/AO before-and-after, and epsilon artifact/fix were shared during project development.
+- [ ] **Commit full-resolution PNG files into `outputs/` on GitHub:** the source ZIP does not include those PNGs. Keep the before/after camera and rendering settings documented, and label the large-epsilon artifact and corrected image.
+- [x] **Create a draft poster:** a 36 x 24-inch SJSU-inspired poster PDF and editable PPTX were prepared separately.
+- [ ] **Finalize poster in instructor's official template if required and commit poster PDF/source:** the draft is **not confirmed to use the official instructor template**. Replace measurement placeholders with actual numbers and confirm that the poster cites at least three scholarly references.
+- [ ] **Measure actual performance:** record render time (release mode), CPU model, logical thread count, image resolution, samples per pixel, epsilon, and fractal type; report zero triangles for implicit fractals. Do not substitute timings from the lecture slides for your own measurements.
+- [ ] **Validate scholarly references:** read and verify at least three academic publications/books; include full citations in both the README and poster and explain which equation/algorithm each informed.
+- [ ] **Record narrated 5-minute 1080p MP4:** upload to Canvas, then replace **VIDEO_URL_TODO** below with the link; commit/link any video source assets as required.
+- [ ] **Prepare 3-minute live presentation:** explain sphere tracing, Mandelbulb distance estimation, normal estimation, sampling, and a specific line of Rust code.
+- [ ] **Complete GitHub repository and provenance:** commit all source, images, poster source/PDF, and needed assets; add third-party asset credits if applicable; build a meaningful history of your own work. If working in a pair, state who built what.
+
+**Video:** VIDEO_URL_TODO
+
+### Reproducibility notes for final submission
+
+Use `cargo run --release -- --mode all --width 1280 --height 960 --spp 16 --epsilon 0.0003` to regenerate the gallery, comparisons, and zoom frames. Rendering time depends on hardware. Inspect all outputs for self-shadow acne, missed fine features, and excessive noise before submission. Add a short table of *measured* times and the exact commands used once benchmarks are available.
+
+The course handout explicitly requires students to understand and explain every submitted line of code. Review and test the implementation before submitting it as your own work.
